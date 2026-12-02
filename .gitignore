@@ -31,3 +31,7 @@ build/
 
 ### VS Code ###
 .vscode/
+### Fichiers locaux et sensibles ###
+/uploads/
+src/main/resources/application.properties
+*.zip
