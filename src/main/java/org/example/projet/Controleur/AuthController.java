@@ -28,6 +28,17 @@ public class AuthController {
     private IProfilService profilService;
 
 
+    // MODIFIÉ (1/5) : redirection selon le rôle regroupée dans une seule méthode,
+    // utilisée par la connexion et par la page d'accueil.
+    private String redirectionSelonRole(Utilisateur user) {
+        return switch (user.getRole()) {
+            case ADMIN -> "redirect:/admin/dashboard";
+            case ENTREPRENEUR -> "redirect:/entrepreneur/dashboard";
+            case FREELANCE -> "redirect:/freelance/dashboard";
+        };
+    }
+
+
     @GetMapping("/login")
     public String loginPage() {
         return "auth/login";
@@ -35,25 +46,19 @@ public class AuthController {
 
 
     @PostMapping("/login")
-    public String login(@RequestParam String email, 
-                       @RequestParam String password, 
-                       HttpSession session, 
-                       RedirectAttributes redirectAttributes) {
-        
+    public String login(@RequestParam String email,
+                        @RequestParam String password,
+                        HttpSession session,
+                        RedirectAttributes redirectAttributes) {
+
         Optional<Utilisateur> utilisateur = userService.authentifier(email, password);
 
         if (utilisateur.isPresent()) {
             Utilisateur user = utilisateur.get();
             session.setAttribute("utilisateurConnecte", user);
 
-            // Redirection selon le rôle
-            if (user.getRole() == RoleType.ADMIN) {
-                return "redirect:/admin/dashboard";
-            } else if (user.getRole() == RoleType.ENTREPRENEUR) {
-                return "redirect:/entrepreneur/dashboard";
-            } else {
-                return "redirect:/freelance/dashboard";
-            }
+            // MODIFIÉ (2/5) : redirection selon le rôle
+            return redirectionSelonRole(user);
         }
 
         redirectAttributes.addFlashAttribute("error", "Email ou mot de passe incorrect");
@@ -69,14 +74,21 @@ public class AuthController {
 
     @PostMapping("/register")
     public String register(@RequestParam String email,
-                          @RequestParam String password,
-                          @RequestParam String confirmPassword,
-                          @RequestParam RoleType role,
-                          @RequestParam String nom,
-                          @RequestParam String prenom,
-                          @RequestParam(required = false) String telephone,
-                          @RequestParam(required = false) String biographie,
-                          RedirectAttributes redirectAttributes) {
+                           @RequestParam String password,
+                           @RequestParam String confirmPassword,
+                           @RequestParam RoleType role,
+                           @RequestParam String nom,
+                           @RequestParam String prenom,
+                           @RequestParam(required = false) String telephone,
+                           @RequestParam(required = false) String biographie,
+                           RedirectAttributes redirectAttributes) {
+
+        // MODIFIÉ (3/5) : seuls FREELANCE et ENTREPRENEUR peuvent s'inscrire.
+        // Sans ce contrôle, une requête modifiée pouvait créer un compte ADMIN.
+        if (role != RoleType.FREELANCE && role != RoleType.ENTREPRENEUR) {
+            redirectAttributes.addFlashAttribute("error", "Rôle invalide");
+            return "redirect:/register";
+        }
 
         // Validation
         if (!password.equals(confirmPassword)) {
@@ -109,12 +121,19 @@ public class AuthController {
     @GetMapping("/logout")
     public String logout(HttpSession session) {
         session.invalidate();
-        return "redirect:/login";
+        // MODIFIÉ (4/5) : après la déconnexion, retour à la page d'accueil
+        return "redirect:/";
     }
 
 
+    // MODIFIÉ (5/5) : page d'accueil publique.
+    // Un utilisateur déjà connecté est envoyé directement vers son tableau de bord.
     @GetMapping("/")
-    public String home() {
-        return "redirect:/login";
+    public String home(HttpSession session) {
+        Utilisateur utilisateur = (Utilisateur) session.getAttribute("utilisateurConnecte");
+        if (utilisateur != null) {
+            return redirectionSelonRole(utilisateur);
+        }
+        return "home";
     }
 }
