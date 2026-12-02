@@ -40,7 +40,7 @@ public class FreelanceController {
 
 
     private ICompetenceService competenceService;
-
+    private IVisionService visionService;
 
     @GetMapping("/dashboard")
     public String dashboard(HttpSession session, Model model) {
@@ -196,7 +196,7 @@ public class FreelanceController {
     }
 
 
-    @PostMapping("/profil/upload-photo")
+ /*   @PostMapping("/profil/upload-photo")
     public String uploadPhoto(@RequestParam Long profilId,
                              @RequestParam("photo") MultipartFile photo,
                              RedirectAttributes redirectAttributes) {
@@ -212,7 +212,30 @@ public class FreelanceController {
         }
 
         return "redirect:/freelance/profil";
-    }
+    }*/
+ @PostMapping("/profil/upload-photo")
+ public String uploadPhoto(@RequestParam Long profilId,
+                           @RequestParam("photo") MultipartFile photo,
+                           RedirectAttributes redirectAttributes) {
+     try {
+         if (photo.isEmpty()) {
+             throw new IllegalArgumentException("Veuillez sélectionner une photo");
+         }
+
+         IVisionService.AvatarResult verdict = visionService.validateAvatar(photo);
+         if (!verdict.valid()) {
+             redirectAttributes.addFlashAttribute("error", "Photo refusée : " + verdict.reason());
+             return "redirect:/freelance/profil";
+         }
+
+         profilService.uploadPhotoProfil(profilId, photo);
+         redirectAttributes.addFlashAttribute("success", "Photo de profil mise à jour");
+     } catch (Exception e) {
+         redirectAttributes.addFlashAttribute("error", "Erreur lors de l'upload : " + e.getMessage());
+     }
+
+     return "redirect:/freelance/profil";
+ }
 
 
     @PostMapping("/profil/upload-cv")
